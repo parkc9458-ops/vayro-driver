@@ -26,7 +26,7 @@ jobs:
           channel: stable
 
       - name: Create Flutter project
-        run: flutter create --platforms=android --org com.vayro.driver .
+        run: flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
 
       - name: Build APK
         run: |
