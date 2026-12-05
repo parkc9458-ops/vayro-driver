@@ -27,9 +27,12 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create Flutter project
+      - name: Create Android project
         run: |
-          flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
+          flutter create \
+            --project-name vayro_driver \
+            --platforms=android \
+            --org com.vayro.driver .
 
       - name: Install dependencies
         run: |
@@ -37,10 +40,15 @@ jobs:
           flutter pub add latlong2
           flutter pub add geolocator
 
-      - name: Configure GPS permissions
+      - name: Configure Android permissions
         run: |
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
           sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+
+      - name: Check Android Manifest
+        run: |
+          cat android/app/src/main/AndroidManifest.xml
 
       - name: Build release APK
         run: |
@@ -54,4 +62,3 @@ jobs:
           name: vayro-driver-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          
