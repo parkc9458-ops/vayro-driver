@@ -9,9 +9,9 @@ void main() {
   runApp(const VayroApp());
 }
 
-const green = Color(0xFF00B879);
-const dark = Color(0xFF10201A);
-const background = Color(0xFFF3F6F4);
+const Color green = Color(0xFF00B879);
+const Color dark = Color(0xFF10201A);
+const Color background = Color(0xFFF3F6F4);
 
 class VayroApp extends StatelessWidget {
   const VayroApp({super.key});
@@ -31,6 +31,8 @@ class VayroApp extends StatelessWidget {
   }
 }
 
+// SPLASH SCREEN
+
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
@@ -42,8 +44,10 @@ class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
+
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -62,19 +66,19 @@ class _SplashPageState extends State<SplashPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 85,
-              height: 85,
+              width: 90,
+              height: 90,
               decoration: BoxDecoration(
                 color: green,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(25),
               ),
               child: const Center(
                 child: Text(
                   'V',
                   style: TextStyle(
-                    fontSize: 60,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 65,
                     color: Colors.white,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
@@ -106,6 +110,8 @@ class _SplashPageState extends State<SplashPage> {
   }
 }
 
+// DRIVER APPLICATION
+
 class DriverPage extends StatefulWidget {
   const DriverPage({super.key});
 
@@ -123,7 +129,10 @@ class _DriverPageState extends State<DriverPage> {
 
   final MapController mapController = MapController();
 
-  LatLng driverLocation = const LatLng(-6.2088, 106.8456);
+  LatLng driverLocation = const LatLng(
+    -6.2088,
+    106.8456,
+  );
 
   @override
   void dispose() {
@@ -135,13 +144,15 @@ class _DriverPageState extends State<DriverPage> {
     setState(() => locating = true);
 
     try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled =
+          await Geolocator.isLocationServiceEnabled();
 
-      if (!enabled) {
-        throw Exception('Silakan aktifkan GPS HP.');
+      if (!serviceEnabled) {
+        throw Exception('Aktifkan GPS HP terlebih dahulu.');
       }
 
-      var permission = await Geolocator.checkPermission();
+      LocationPermission permission =
+          await Geolocator.checkPermission();
 
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -160,30 +171,40 @@ class _DriverPageState extends State<DriverPage> {
 
       if (!mounted) return;
 
-      final location = LatLng(
+      final newLocation = LatLng(
         position.latitude,
         position.longitude,
       );
 
-      setState(() => driverLocation = location);
-      mapController.move(location, 16);
+      setState(() {
+        driverLocation = newLocation;
+      });
+
+      mapController.move(newLocation, 16);
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString())),
       );
     } finally {
-      if (mounted) setState(() => locating = false);
+      if (mounted) {
+        setState(() => locating = false);
+      }
     }
   }
 
-  void changeOnline() {
-    setState(() => online = !online);
+  void toggleOnline() {
+    setState(() {
+      online = !online;
+    });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          online ? 'Mode online demo aktif' : 'Mode offline aktif',
+          online
+              ? 'Mode online demo aktif'
+              : 'Mode offline aktif',
         ),
       ),
     );
@@ -193,6 +214,9 @@ class _DriverPageState extends State<DriverPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
+
+      // HEADER
+
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -200,11 +224,11 @@ class _DriverPageState extends State<DriverPage> {
         title: Row(
           children: [
             Container(
-              width: 37,
-              height: 37,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: green,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: const Icon(
                 Icons.bolt,
@@ -222,6 +246,13 @@ class _DriverPageState extends State<DriverPage> {
             ),
             const Spacer(),
             IconButton(
+              onPressed: locateDriver,
+              icon: const Icon(
+                Icons.my_location,
+                color: green,
+              ),
+            ),
+            IconButton(
               onPressed: () {},
               icon: const Icon(
                 Icons.notifications_none,
@@ -232,6 +263,8 @@ class _DriverPageState extends State<DriverPage> {
         ),
       ),
 
+      // HALAMAN
+
       body: IndexedStack(
         index: selectedIndex,
         children: [
@@ -239,25 +272,28 @@ class _DriverPageState extends State<DriverPage> {
           emptyPage(
             Icons.receipt_long,
             'Belum Ada Pesanan',
-            'Pesanan yang masuk akan tampil di sini.',
+            'Pesanan yang masuk akan muncul di sini.',
           ),
           emptyPage(
             Icons.history,
             'Riwayat Perjalanan',
-            'Riwayat perjalanan akan tampil di sini.',
+            'Perjalanan selesai akan muncul di sini.',
           ),
           profilePage(),
         ],
       ),
 
-      // NAVIGASI DI BAWAH
+      // NAVIGASI BAWAH
+
       bottomNavigationBar: NavigationBar(
         height: 70,
         backgroundColor: Colors.white,
-        indicatorColor: green.withValues(alpha: 0.15),
+        indicatorColor: green.withOpacity(0.15),
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
+          setState(() {
+            selectedIndex = index;
+          });
         },
         destinations: const [
           NavigationDestination(
@@ -285,10 +321,11 @@ class _DriverPageState extends State<DriverPage> {
     );
   }
 
+  // BERANDA DAN PETA
+
   Widget homePage() {
     return Column(
       children: [
-        // PETA
         Expanded(
           child: Stack(
             children: [
@@ -304,19 +341,25 @@ class _DriverPageState extends State<DriverPage> {
                   children: [
                     TileLayer(
                       urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.vayro.driver',
                       maxZoom: 19,
-                      errorTileCallback: (tile, error, stackTrace) {
-                        debugPrint('Map error: $error');
+                      keepBuffer: 5,
+                      panBuffer: 2,
+                      errorTileCallback:
+                          (tile, error, stackTrace) {
+                        debugPrint(
+                          'VAYRO TILE ERROR: $error',
+                        );
                       },
                     ),
+
                     MarkerLayer(
                       markers: [
                         Marker(
                           point: driverLocation,
-                          width: 55,
-                          height: 55,
+                          width: 60,
+                          height: 60,
                           child: Container(
                             decoration: BoxDecoration(
                               color: green,
@@ -325,20 +368,27 @@ class _DriverPageState extends State<DriverPage> {
                                 color: Colors.white,
                                 width: 3,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.2),
+                                  blurRadius: 8,
+                                ),
+                              ],
                             ),
                             child: const Icon(
                               Icons.motorcycle,
                               color: Colors.white,
-                              size: 28,
+                              size: 30,
                             ),
                           ),
                         ),
                       ],
                     ),
+
                     RichAttributionWidget(
                       attributions: [
                         TextSourceAttribution(
-                          'OpenStreetMap contributors',
+                          '© OpenStreetMap contributors © CARTO',
                         ),
                       ],
                     ),
@@ -347,6 +397,7 @@ class _DriverPageState extends State<DriverPage> {
               ),
 
               // STATUS ONLINE
+
               Positioned(
                 top: 12,
                 left: 12,
@@ -358,7 +409,7 @@ class _DriverPageState extends State<DriverPage> {
                     borderRadius: BorderRadius.circular(15),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
+                        color: Colors.black.withOpacity(0.1),
                         blurRadius: 10,
                       ),
                     ],
@@ -373,7 +424,9 @@ class _DriverPageState extends State<DriverPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          online ? 'Anda sedang online' : 'Anda sedang offline',
+                          online
+                              ? 'Anda sedang online'
+                              : 'Anda sedang offline',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                           ),
@@ -391,16 +444,19 @@ class _DriverPageState extends State<DriverPage> {
                 ),
               ),
 
-              // GPS BUTTON
+              // TOMBOL GPS
+
               Positioned(
                 right: 15,
                 bottom: 15,
                 child: FloatingActionButton(
-                  heroTag: 'locationButton',
+                  heroTag: 'gps',
                   backgroundColor: Colors.white,
                   onPressed: locating ? null : locateDriver,
                   child: locating
-                      ? const CircularProgressIndicator(color: green)
+                      ? const CircularProgressIndicator(
+                          color: green,
+                        )
                       : const Icon(
                           Icons.my_location,
                           color: green,
@@ -411,10 +467,11 @@ class _DriverPageState extends State<DriverPage> {
           ),
         ),
 
-        // PANEL DRIVER
+        // PANEL BAWAH
+
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+          padding: const EdgeInsets.all(16),
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(
@@ -428,11 +485,12 @@ class _DriverPageState extends State<DriverPage> {
               const Text(
                 'Dashboard Driver',
                 style: TextStyle(
-                  fontWeight: FontWeight.bold,
                   fontSize: 17,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 13),
+              const SizedBox(height: 12),
+
               Row(
                 children: [
                   Expanded(
@@ -452,21 +510,26 @@ class _DriverPageState extends State<DriverPage> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 13),
+
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: changeOnline,
+                  onPressed: toggleOnline,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: online ? Colors.red : green,
+                    backgroundColor:
+                        online ? Colors.red : green,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(13),
                     ),
                   ),
                   child: Text(
-                    online ? 'BERHENTI ONLINE' : 'MULAI MENERIMA PESANAN',
+                    online
+                        ? 'BERHENTI ONLINE'
+                        : 'MULAI MENERIMA PESANAN',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                     ),
@@ -480,7 +543,13 @@ class _DriverPageState extends State<DriverPage> {
     );
   }
 
-  Widget statCard(String title, String value, IconData icon) {
+  // KARTU STATISTIK
+
+  Widget statCard(
+    String title,
+    String value,
+    IconData icon,
+  ) {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
@@ -512,7 +581,13 @@ class _DriverPageState extends State<DriverPage> {
     );
   }
 
-  Widget emptyPage(IconData icon, String title, String subtitle) {
+  // HALAMAN KOSONG
+
+  Widget emptyPage(
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -522,8 +597,8 @@ class _DriverPageState extends State<DriverPage> {
           Text(
             title,
             style: const TextStyle(
-              fontWeight: FontWeight.bold,
               fontSize: 19,
+              fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 8),
@@ -536,6 +611,8 @@ class _DriverPageState extends State<DriverPage> {
     );
   }
 
+  // PROFIL
+
   Widget profilePage() {
     return ListView(
       padding: const EdgeInsets.all(18),
@@ -544,15 +621,19 @@ class _DriverPageState extends State<DriverPage> {
         const CircleAvatar(
           radius: 42,
           backgroundColor: Color(0xFFDDF5EA),
-          child: Icon(Icons.person, size: 48, color: green),
+          child: Icon(
+            Icons.person,
+            size: 48,
+            color: green,
+          ),
         ),
         const SizedBox(height: 12),
         const Center(
           child: Text(
             'Driver VAYRO',
             style: TextStyle(
-              fontWeight: FontWeight.bold,
               fontSize: 21,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),
@@ -583,7 +664,9 @@ class _DriverPageState extends State<DriverPage> {
         onTap: () {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('$title masih dalam pengembangan'),
+              content: Text(
+                '$title masih dalam pengembangan',
+              ),
             ),
           );
         },
