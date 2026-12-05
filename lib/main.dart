@@ -1,20 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const VayroApp());
+  runApp(const VayroDriverApp());
 }
 
-const Color green = Color(0xFF00B879);
-const Color dark = Color(0xFF10201A);
-const Color background = Color(0xFFF3F6F4);
-
-class VayroApp extends StatelessWidget {
-  const VayroApp({super.key});
+class VayroDriverApp extends StatelessWidget {
+  const VayroDriverApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -23,132 +17,44 @@ class VayroApp extends StatelessWidget {
       title: 'VAYRO Driver',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: green),
-        scaffoldBackgroundColor: background,
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF00A86B),
+        ),
       ),
-      home: const SplashPage(),
+      home: const DriverHomePage(),
     );
   }
 }
 
-// SPLASH SCREEN
-
-class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
+class DriverHomePage extends StatefulWidget {
+  const DriverHomePage({super.key});
 
   @override
-  State<SplashPage> createState() => _SplashPageState();
+  State<DriverHomePage> createState() => _DriverHomePageState();
 }
 
-class _SplashPageState extends State<SplashPage> {
-  @override
-  void initState() {
-    super.initState();
+class _DriverHomePageState extends State<DriverHomePage> {
+  final MapController _mapController = MapController();
 
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
+  static const LatLng _defaultLocation =
+      LatLng(-6.200000, 106.816666);
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const DriverPage(),
-        ),
-      );
-    });
-  }
+  LatLng _currentLocation = _defaultLocation;
+  bool _isOnline = false;
+  bool _loadingLocation = false;
+  int _selectedIndex = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: dark,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                color: green,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: const Center(
-                child: Text(
-                  'V',
-                  style: TextStyle(
-                    fontSize: 65,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'VAYRO',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'DRIVER PARTNER',
-              style: TextStyle(
-                color: Colors.white70,
-                letterSpacing: 3,
-              ),
-            ),
-            const SizedBox(height: 35),
-            const CircularProgressIndicator(color: green),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// DRIVER APPLICATION
-
-class DriverPage extends StatefulWidget {
-  const DriverPage({super.key});
-
-  @override
-  State<DriverPage> createState() => _DriverPageState();
-}
-
-class _DriverPageState extends State<DriverPage> {
-  int selectedIndex = 0;
-  bool online = false;
-  bool locating = false;
-
-  double balance = 0;
-  int trips = 0;
-
-  final MapController mapController = MapController();
-
-  LatLng driverLocation = const LatLng(
-    -6.2088,
-    106.8456,
-  );
-
-  @override
-  void dispose() {
-    mapController.dispose();
-    super.dispose();
-  }
-
-  Future<void> locateDriver() async {
-    setState(() => locating = true);
+  Future<void> _getLocation() async {
+    setState(() => _loadingLocation = true);
 
     try {
-      final serviceEnabled =
+      bool serviceEnabled =
           await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
-        throw Exception('Aktifkan GPS HP terlebih dahulu.');
+        _showMessage('Aktifkan GPS HP terlebih dahulu');
+        return;
       }
 
       LocationPermission permission =
@@ -160,51 +66,193 @@ class _DriverPageState extends State<DriverPage> {
 
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        throw Exception('Izin lokasi belum diberikan.');
+        _showMessage('Izin lokasi belum diberikan');
+        return;
       }
 
-      final position = await Geolocator.getCurrentPosition(
+      Position position =
+          await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
         ),
       );
 
-      if (!mounted) return;
-
-      final newLocation = LatLng(
-        position.latitude,
-        position.longitude,
-      );
+      final location =
+          LatLng(position.latitude, position.longitude);
 
       setState(() {
-        driverLocation = newLocation;
+        _currentLocation = location;
       });
 
-      mapController.move(newLocation, 16);
+      _mapController.move(location, 16);
     } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      _showMessage('Lokasi gagal diperoleh. Periksa GPS.');
     } finally {
       if (mounted) {
-        setState(() => locating = false);
+        setState(() => _loadingLocation = false);
       }
     }
   }
 
-  void toggleOnline() {
-    setState(() {
-      online = !online;
-    });
-
+  void _showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          online
-              ? 'Mode online demo aktif'
-              : 'Mode offline aktif',
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Widget _mapButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Icon(icon, color: Colors.black87),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMap() {
+    return FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: _defaultLocation,
+        initialZoom: 14,
+        minZoom: 3,
+        maxZoom: 19,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all,
+        ),
+      ),
+      children: [
+        TileLayer(
+          urlTemplate:
+              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.vayro.driver',
+          maxZoom: 19,
+          tileProvider: NetworkTileProvider(),
+        ),
+        MarkerLayer(
+          markers: [
+            Marker(
+              point: _currentLocation,
+              width: 54,
+              height: 54,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00A86B),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white,
+                    width: 4,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.navigation,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
+            ),
+          ],
+        ),
+        RichAttributionWidget(
+          attributions: [
+            TextSourceAttribution('© OpenStreetMap contributors'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomNavigation() {
+    final items = [
+      Icons.home_rounded,
+      Icons.receipt_long_rounded,
+      Icons.account_balance_wallet_rounded,
+      Icons.person_rounded,
+    ];
+
+    final labels = [
+      'Beranda',
+      'Aktivitas',
+      'Saldo',
+      'Profil',
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 65,
+          child: Row(
+            children: List.generate(items.length, (index) {
+              final selected = _selectedIndex == index;
+
+              return Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() => _selectedIndex = index);
+                    if (index != 0) {
+                      _showMessage(
+                        '${labels[index]} belum terhubung ke server',
+                      );
+                    }
+                  },
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        items[index],
+                        color: selected
+                            ? const Color(0xFF00A86B)
+                            : Colors.grey,
+                        size: 24,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        labels[index],
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: selected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: selected
+                              ? const Color(0xFF00A86B)
+                              : Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );
@@ -213,464 +261,219 @@ class _DriverPageState extends State<DriverPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
-
-      // HEADER
-
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: green,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.bolt,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'VAYRO',
-              style: TextStyle(
-                color: dark,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: locateDriver,
-              icon: const Icon(
-                Icons.my_location,
-                color: green,
-              ),
-            ),
-            IconButton(
-              onPressed: () {},
-              icon: const Icon(
-                Icons.notifications_none,
-                color: dark,
-              ),
-            ),
-          ],
-        ),
-      ),
-
-      // HALAMAN
-
-      body: IndexedStack(
-        index: selectedIndex,
+      body: Stack(
         children: [
-          homePage(),
-          emptyPage(
-            Icons.receipt_long,
-            'Belum Ada Pesanan',
-            'Pesanan yang masuk akan muncul di sini.',
-          ),
-          emptyPage(
-            Icons.history,
-            'Riwayat Perjalanan',
-            'Perjalanan selesai akan muncul di sini.',
-          ),
-          profilePage(),
-        ],
-      ),
+          Positioned.fill(child: _buildMap()),
 
-      // NAVIGASI BAWAH
-
-      bottomNavigationBar: NavigationBar(
-        height: 70,
-        backgroundColor: Colors.white,
-        indicatorColor: green.withOpacity(0.15),
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: green),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long, color: green),
-            label: 'Pesanan',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            selectedIcon: Icon(Icons.history, color: green),
-            label: 'Riwayat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: green),
-            label: 'Profil',
-          ),
-        ],
-      ),
-    );
-  }
-
-  // BERANDA DAN PETA
-
-  Widget homePage() {
-    return Column(
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: FlutterMap(
-                  mapController: mapController,
-                  options: MapOptions(
-                    initialCenter: driverLocation,
-                    initialZoom: 14,
-                    minZoom: 3,
-                    maxZoom: 19,
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.vayro.driver',
-                      maxZoom: 19,
-                      keepBuffer: 5,
-                      panBuffer: 2,
-                      errorTileCallback:
-                          (tile, error, stackTrace) {
-                        debugPrint(
-                          'VAYRO TILE ERROR: $error',
-                        );
-                      },
-                    ),
-
-                    MarkerLayer(
-                      markers: [
-                        Marker(
-                          point: driverLocation,
-                          width: 60,
-                          height: 60,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: green,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 3,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.motorcycle,
-                              color: Colors.white,
-                              size: 30,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    RichAttributionWidget(
-                      attributions: [
-                        TextSourceAttribution(
-                          '© OpenStreetMap contributors © CARTO',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // STATUS ONLINE
-
-              Positioned(
-                top: 12,
-                left: 12,
-                right: 12,
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 12,
-                        color: online ? green : Colors.grey,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          online
-                              ? 'Anda sedang online'
-                              : 'Anda sedang offline',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        online ? 'AKTIF' : 'OFFLINE',
-                        style: TextStyle(
-                          color: online ? green : Colors.grey,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // TOMBOL GPS
-
-              Positioned(
-                right: 15,
-                bottom: 15,
-                child: FloatingActionButton(
-                  heroTag: 'gps',
-                  backgroundColor: Colors.white,
-                  onPressed: locating ? null : locateDriver,
-                  child: locating
-                      ? const CircularProgressIndicator(
-                          color: green,
-                        )
-                      : const Icon(
-                          Icons.my_location,
-                          color: green,
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // PANEL BAWAH
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(22),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Dashboard Driver',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              Row(
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: statCard(
-                      'Saldo VAYRO',
-                      'Rp ${balance.toStringAsFixed(0)}',
-                      Icons.account_balance_wallet,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00A86B),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.route,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'VAYRO',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                              Text(
+                                'Driver Partner',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isOnline
+                                ? Colors.green.shade50
+                                : Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _isOnline ? 'ONLINE' : 'OFFLINE',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: _isOnline
+                                  ? Colors.green
+                                  : Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: statCard(
-                      'Perjalanan',
-                      '$trips',
-                      Icons.motorcycle,
+
+                  const Spacer(),
+
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      children: [
+                        _mapButton(
+                          icon: Icons.add,
+                          onTap: () {
+                            _mapController.move(
+                              _mapController.camera.center,
+                              _mapController.camera.zoom + 1,
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        _mapButton(
+                          icon: Icons.remove,
+                          onTap: () {
+                            _mapController.move(
+                              _mapController.camera.center,
+                              _mapController.camera.zoom - 1,
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        _mapButton(
+                          icon: Icons.my_location,
+                          onTap: _getLocation,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 12,
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.account_circle,
+                              size: 32,
+                              color: Color(0xFF00A86B),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Selamat datang, Driver!',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Siap menerima perjalanan?',
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                _isOnline = !_isOnline;
+                              });
+                              _showMessage(
+                                _isOnline
+                                    ? 'Mode online demo aktif'
+                                    : 'Mode offline aktif',
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _isOnline
+                                  ? Colors.red
+                                  : const Color(0xFF00A86B),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              _isOnline
+                                  ? 'BERHENTI MENERIMA ORDER'
+                                  : 'MULAI MENERIMA ORDER',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-
-              const SizedBox(height: 13),
-
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: toggleOnline,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        online ? Colors.red : green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                  ),
-                  child: Text(
-                    online
-                        ? 'BERHENTI ONLINE'
-                        : 'MULAI MENERIMA PESANAN',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // KARTU STATISTIK
-
-  Widget statCard(
-    String title,
-    String value,
-    IconData icon,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: green),
-          const SizedBox(height: 7),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.black54,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  // HALAMAN KOSONG
-
-  Widget emptyPage(
-    IconData icon,
-    String title,
-    String subtitle,
-  ) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 65, color: green),
-          const SizedBox(height: 15),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: const TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // PROFIL
-
-  Widget profilePage() {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const SizedBox(height: 20),
-        const CircleAvatar(
-          radius: 42,
-          backgroundColor: Color(0xFFDDF5EA),
-          child: Icon(
-            Icons.person,
-            size: 48,
-            color: green,
-          ),
-        ),
-        const SizedBox(height: 12),
-        const Center(
-          child: Text(
-            'Driver VAYRO',
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const Center(
-          child: Text(
-            'Mitra Pengemudi',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ),
-        const SizedBox(height: 25),
-        profileItem(Icons.person_outline, 'Data Diri'),
-        profileItem(Icons.motorcycle, 'Kendaraan'),
-        profileItem(Icons.account_balance_wallet, 'Dompet VAYRO'),
-        profileItem(Icons.help_outline, 'Pusat Bantuan'),
-        profileItem(Icons.settings, 'Pengaturan'),
-      ],
-    );
-  }
-
-  Widget profileItem(IconData icon, String title) {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      child: ListTile(
-        leading: Icon(icon, color: green),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '$title masih dalam pengembangan',
-              ),
-            ),
-          );
-        },
-      ),
+      bottomNavigationBar: _buildBottomNavigation(),
     );
   }
 }
