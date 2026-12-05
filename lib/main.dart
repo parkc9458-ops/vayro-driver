@@ -5,9 +5,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 
-const emerald = Color(0xFF009B72);
-const darkGreen = Color(0xFF006B50);
-const darkBackground = Color(0xFF071510);
+const Color green = Color(0xFF009B72);
+const Color dark = Color(0xFF071510);
+const Color bg = Color(0xFFF4F7F5);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,36 +24,31 @@ class VayroApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: emerald),
-        scaffoldBackgroundColor: const Color(0xFFF5F7F6),
+        scaffoldBackgroundColor: bg,
+        colorScheme: ColorScheme.fromSeed(seedColor: green),
       ),
-      home: const SplashScreen(),
+      home: const SplashPage(),
     );
   }
 }
 
-// SPLASH SCREEN
+// SPLASH
 
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashPageState extends State<SplashPage> {
   @override
   void initState() {
     super.initState();
-
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const DriverHome(),
-        ),
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const HomePage()),
       );
     });
   }
@@ -61,35 +56,35 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: darkBackground,
+      backgroundColor: dark,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 100,
-              height: 100,
+              width: 95,
+              height: 95,
               decoration: BoxDecoration(
-                color: emerald,
-                borderRadius: BorderRadius.circular(28),
+                color: green,
+                borderRadius: BorderRadius.circular(26),
               ),
               child: const Center(
                 child: Text(
                   'V',
                   style: TextStyle(
-                    fontSize: 70,
                     color: Colors.white,
+                    fontSize: 66,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             const Text(
               'VAYRO',
               style: TextStyle(
-                fontSize: 36,
                 color: Color(0xFF00C896),
+                fontSize: 34,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 7,
               ),
@@ -99,16 +94,11 @@ class _SplashScreenState extends State<SplashScreen> {
               'DRIVER PARTNER',
               style: TextStyle(
                 color: Colors.white70,
-                letterSpacing: 4,
+                letterSpacing: 3,
               ),
             ),
-            const SizedBox(height: 45),
-            const CircularProgressIndicator(color: emerald),
-            const SizedBox(height: 18),
-            const Text(
-              'Mempersiapkan perjalanan...',
-              style: TextStyle(color: Colors.white70),
-            ),
+            const SizedBox(height: 40),
+            const CircularProgressIndicator(color: green),
           ],
         ),
       ),
@@ -116,49 +106,49 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 
-// DRIVER HOME
+// HOME
 
-class DriverHome extends StatefulWidget {
-  const DriverHome({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<DriverHome> createState() => _DriverHomeState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _DriverHomeState extends State<DriverHome> {
-  bool online = false;
-  bool autoAccept = false;
-  bool loadingLocation = false;
-
-  int selectedTab = 0;
-
-  double balance = 0;
-
-  LatLng driverLocation = const LatLng(-6.2088, 106.8456);
-
+class _HomePageState extends State<HomePage> {
   final MapController mapController = MapController();
 
-  StreamSubscription<Position>? positionStream;
+  LatLng location = const LatLng(-6.2088, 106.8456);
+
+  StreamSubscription<Position>? gpsSubscription;
+
+  bool online = false;
+  bool gpsLoading = false;
+  bool autoAccept = false;
+
+  int page = 0;
+  int tripCount = 0;
+
+  double balance = 0;
 
   @override
   void initState() {
     super.initState();
-    getLocation();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      getGps();
+    });
   }
 
-  // GPS LOCATION
-
-  Future<void> getLocation() async {
-    if (mounted) {
-      setState(() => loadingLocation = true);
-    }
+  Future<void> getGps() async {
+    if (!mounted) return;
+    setState(() => gpsLoading = true);
 
     try {
-      bool serviceEnabled =
+      final service =
           await Geolocator.isLocationServiceEnabled();
 
-      if (!serviceEnabled) {
-        showMessage('Aktifkan GPS terlebih dahulu');
+      if (!service) {
+        showMessage('Silakan aktifkan GPS HP kamu');
         return;
       }
 
@@ -175,8 +165,7 @@ class _DriverHomeState extends State<DriverHome> {
         return;
       }
 
-      Position position =
-          await Geolocator.getCurrentPosition();
+      final position = await Geolocator.getCurrentPosition();
 
       if (!mounted) return;
 
@@ -185,15 +174,13 @@ class _DriverHomeState extends State<DriverHome> {
         position.longitude,
       );
 
-      setState(() {
-        driverLocation = newLocation;
-      });
+      setState(() => location = newLocation);
 
       mapController.move(newLocation, 16);
 
-      await positionStream?.cancel();
+      await gpsSubscription?.cancel();
 
-      positionStream = Geolocator.getPositionStream(
+      gpsSubscription = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           distanceFilter: 10,
@@ -202,60 +189,47 @@ class _DriverHomeState extends State<DriverHome> {
         if (!mounted) return;
 
         setState(() {
-          driverLocation = LatLng(
+          location = LatLng(
             position.latitude,
             position.longitude,
           );
         });
       });
-    } catch (e) {
-      showMessage('Tidak dapat mengambil lokasi GPS');
+    } catch (_) {
+      showMessage('GPS belum dapat digunakan');
     } finally {
       if (mounted) {
-        setState(() => loadingLocation = false);
+        setState(() => gpsLoading = false);
       }
     }
   }
 
   void showMessage(String message) {
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
 
-  // ONLINE BUTTON
-
-  void toggleOnline() {
-    setState(() {
-      online = !online;
-    });
-
-    showMessage(
-      online ? 'Kamu sekarang ONLINE' : 'Kamu sekarang OFFLINE',
-    );
-  }
-
   @override
   void dispose() {
-    positionStream?.cancel();
+    gpsSubscription?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (selectedTab == 4) return buildProfile();
-    if (selectedTab == 1) return buildSimplePage('Buat Perjalanan');
-    if (selectedTab == 2) return buildSimplePage('Tempat Favorit');
-    if (selectedTab == 3) return buildSimplePage('Riwayat Perjalanan');
+    if (page == 4) return profilePage();
+    if (page == 1) return simplePage('Perjalanan');
+    if (page == 2) return simplePage('Tempat Favorit');
+    if (page == 3) return simplePage('Riwayat Perjalanan');
 
-    return buildMapHome();
+    return dashboard();
   }
 
-  // MAP DASHBOARD
+  // DASHBOARD
 
-  Widget buildMapHome() {
+  Widget dashboard() {
     return Scaffold(
       body: Stack(
         children: [
@@ -263,8 +237,8 @@ class _DriverHomeState extends State<DriverHome> {
             child: FlutterMap(
               mapController: mapController,
               options: MapOptions(
-                initialCenter: driverLocation,
-                initialZoom: 15,
+                initialCenter: location,
+                initialZoom: 14,
                 minZoom: 4,
                 maxZoom: 19,
               ),
@@ -277,22 +251,22 @@ class _DriverHomeState extends State<DriverHome> {
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: driverLocation,
-                      width: 55,
-                      height: 55,
+                      point: location,
+                      width: 48,
+                      height: 48,
                       child: Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: emerald,
-                            width: 4,
+                            color: green,
+                            width: 3,
                           ),
                         ),
                         child: const Icon(
                           Icons.navigation,
-                          color: emerald,
-                          size: 30,
+                          color: green,
+                          size: 27,
                         ),
                       ),
                     ),
@@ -302,30 +276,39 @@ class _DriverHomeState extends State<DriverHome> {
             ),
           ),
 
-          // TOP BAR
+          // HEADER
 
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  roundButton(
-                    Icons.menu,
-                    () {
-                      setState(() => selectedTab = 4);
-                    },
-                  ),
+                  headerButton(Icons.menu, () {
+                    setState(() => page = 4);
+                  }),
+                  const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: const BoxDecoration(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
                       color: Colors.white,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(25),
                     ),
-                    child: const Icon(
-                      Icons.notifications_none,
-                      color: darkGreen,
+                    child: const Text(
+                      'VAYRO',
+                      style: TextStyle(
+                        color: green,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                      ),
                     ),
+                  ),
+                  const Spacer(),
+                  headerButton(
+                    Icons.notifications_none,
+                    () => showMessage('Belum ada notifikasi'),
                   ),
                 ],
               ),
@@ -335,15 +318,12 @@ class _DriverHomeState extends State<DriverHome> {
           // GPS BUTTON
 
           Positioned(
-            right: 16,
-            top: 110,
-            child: roundButton(
-              Icons.my_location,
-              getLocation,
-            ),
+            top: 105,
+            right: 15,
+            child: headerButton(Icons.my_location, getGps),
           ),
 
-          // BOTTOM DASHBOARD
+          // BOTTOM PANEL
 
           Positioned(
             left: 0,
@@ -351,60 +331,76 @@ class _DriverHomeState extends State<DriverHome> {
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                    onTap: toggleOnline,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 30,
-                        vertical: 16,
-                      ),
-                      decoration: BoxDecoration(
-                        color: online ? emerald : Colors.black87,
-                        borderRadius: BorderRadius.circular(40),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            online
-                                ? Icons.toggle_on
-                                : Icons.power_settings_new,
-                            color: Colors.white,
-                            size: 27,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            online ? 'Kamu Online' : 'Masuk Online',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(26),
                   ),
-
-                  const SizedBox(height: 16),
-
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 15,
+                      offset: Offset(0, -3),
                     ),
-                    child: Row(
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.black12,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() => online = !online);
+                          showMessage(
+                            online
+                                ? 'Kamu sekarang ONLINE'
+                                : 'Kamu sekarang OFFLINE',
+                          );
+                        },
+                        icon: Icon(
+                          online
+                              ? Icons.toggle_on
+                              : Icons.power_settings_new,
+                          color: Colors.white,
+                        ),
+                        label: Text(
+                          online ? 'KAMU ONLINE' : 'MASUK ONLINE',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              online ? green : dark,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 13),
+
+                    Row(
                       children: [
                         Expanded(
-                          child: infoCard(
+                          child: statisticCard(
                             'Saldo',
                             'Rp ${balance.toStringAsFixed(0)}',
                             Icons.account_balance_wallet,
@@ -412,57 +408,44 @@ class _DriverHomeState extends State<DriverHome> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: infoCard(
-                            'Status',
-                            online ? 'Siap menerima order' : 'Sedang offline',
-                            Icons.circle,
+                          child: statisticCard(
+                            'Perjalanan',
+                            '$tripCount trip',
+                            Icons.directions_car,
                           ),
                         ),
                       ],
                     ),
-                  ),
 
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black12,
-                          blurRadius: 10,
-                        ),
-                      ],
-                    ),
-                    child: Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        navItem(Icons.directions_car, 'Perjalanan', 1),
-                        navItem(Icons.favorite, 'Favorit', 2),
-                        navItem(Icons.history, 'Riwayat', 3),
-                        navItem(Icons.bolt, 'Otomatis', 5),
-                        navItem(Icons.person, 'Profil', 4),
+                        menuItem(Icons.home, 'Beranda', 0),
+                        menuItem(Icons.route, 'Perjalanan', 1),
+                        menuItem(Icons.favorite, 'Favorit', 2),
+                        menuItem(Icons.history, 'Riwayat', 3),
+                        menuItem(Icons.person, 'Profil', 4),
                       ],
                     ),
-                  ),
-
-                  const SizedBox(height: 8),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
 
-          if (loadingLocation)
+          if (gpsLoading)
             const Positioned(
-              top: 90,
+              top: 85,
               left: 0,
               right: 0,
               child: Center(
-                child: Chip(
-                  label: Text('Mengambil lokasi GPS...'),
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(10),
+                    child: Text('Mengambil lokasi GPS...'),
+                  ),
                 ),
               ),
             ),
@@ -471,56 +454,60 @@ class _DriverHomeState extends State<DriverHome> {
     );
   }
 
-  // ROUND BUTTON
-
-  Widget roundButton(IconData icon, VoidCallback action) {
+  Widget headerButton(IconData icon, VoidCallback action) {
     return Material(
       color: Colors.white,
+      elevation: 3,
       shape: const CircleBorder(),
-      elevation: 4,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: action,
         child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Icon(icon, size: 26),
+          width: 46,
+          height: 46,
+          child: Icon(icon, color: dark),
         ),
       ),
     );
   }
 
-  // INFO CARD
-
-  Widget infoCard(String title, String value, IconData icon) {
+  Widget statisticCard(
+    String title,
+    String value,
+    IconData icon,
+  ) {
     return Container(
-      height: 88,
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        color: bg,
+        borderRadius: BorderRadius.circular(15),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(icon, color: emerald, size: 18),
-              const SizedBox(width: 7),
-              Text(
-                title,
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
+          Icon(icon, color: green, size: 23),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.grey,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -528,36 +515,26 @@ class _DriverHomeState extends State<DriverHome> {
     );
   }
 
-  // NAVIGATION ITEM
-
-  Widget navItem(IconData icon, String title, int tab) {
+  Widget menuItem(IconData icon, String title, int index) {
     return InkWell(
-      onTap: () {
-        if (tab == 5) {
-          setState(() => autoAccept = !autoAccept);
-          showMessage(
-            autoAccept
-                ? 'Terima otomatis aktif (simulasi)'
-                : 'Terima otomatis nonaktif',
-          );
-        } else {
-          setState(() => selectedTab = tab);
-        }
-      },
+      onTap: () => setState(() => page = index),
       child: SizedBox(
-        width: 65,
+        width: 60,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              color: selectedTab == tab ? darkGreen : emerald,
-              size: 24,
+              size: 23,
+              color: page == index ? green : Colors.grey,
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10),
+              style: TextStyle(
+                fontSize: 10,
+                color: page == index ? green : Colors.grey,
+              ),
             ),
           ],
         ),
@@ -565,20 +542,15 @@ class _DriverHomeState extends State<DriverHome> {
     );
   }
 
-  // PROFILE PAGE
+  // PROFILE
 
-  Widget buildProfile() {
+  Widget profilePage() {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Profil Pengemudi',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Profil Pengemudi'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            setState(() => selectedTab = 0);
-          },
+          onPressed: () => setState(() => page = 0),
         ),
       ),
       body: ListView(
@@ -586,15 +558,15 @@ class _DriverHomeState extends State<DriverHome> {
         children: [
           const SizedBox(height: 15),
           const CircleAvatar(
-            radius: 45,
-            backgroundColor: emerald,
+            radius: 43,
+            backgroundColor: green,
             child: Icon(
               Icons.person,
+              size: 50,
               color: Colors.white,
-              size: 55,
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           const Center(
             child: Text(
               'Driver VAYRO',
@@ -611,47 +583,14 @@ class _DriverHomeState extends State<DriverHome> {
             ),
           ),
           const SizedBox(height: 25),
-
-          profileTile(
-            Icons.account_balance_wallet,
-            'Dompet Pengemudi',
-            'Rp ${balance.toStringAsFixed(0)}',
-          ),
-          profileTile(
-            Icons.workspace_premium,
-            'Skema Bonus',
-            'Lihat bonus pengemudi',
-          ),
-          profileTile(
-            Icons.directions_car,
-            'Kendaraan',
-            'Motor / Mobil',
-          ),
-          profileTile(
-            Icons.history,
-            'Riwayat Perjalanan',
-            'Lihat aktivitas perjalanan',
-          ),
-          profileTile(
-            Icons.description,
-            'Dokumen Pengemudi',
-            'Data dan dokumen',
-          ),
-          profileTile(
-            Icons.support_agent,
-            'Pusat Bantuan',
-            'Hubungi layanan bantuan',
-          ),
-          profileTile(
-            Icons.school,
-            'VAYRO Academy',
-            'Panduan mitra pengemudi',
-          ),
-          profileTile(
-            Icons.settings,
-            'Pengaturan',
-            'Pengaturan akun aplikasi',
-          ),
+          profileTile(Icons.wallet, 'Dompet Pengemudi'),
+          profileTile(Icons.workspace_premium, 'Skema Bonus'),
+          profileTile(Icons.motorcycle, 'Kendaraan'),
+          profileTile(Icons.history, 'Riwayat Perjalanan'),
+          profileTile(Icons.description, 'Dokumen Pengemudi'),
+          profileTile(Icons.support_agent, 'Pusat Bantuan'),
+          profileTile(Icons.school, 'VAYRO Academy'),
+          profileTile(Icons.settings, 'Pengaturan'),
           const SizedBox(height: 20),
           const Center(
             child: Text(
@@ -664,68 +603,39 @@ class _DriverHomeState extends State<DriverHome> {
     );
   }
 
-  Widget profileTile(
-    IconData icon,
-    String title,
-    String subtitle,
-  ) {
+  Widget profileTile(IconData icon, String title) {
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 9),
+      margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(icon, color: emerald),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(subtitle),
+        leading: Icon(icon, color: green),
+        title: Text(title),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          showMessage('$title (fitur prototype)');
-        },
+        onTap: () => showMessage('$title (prototype)'),
       ),
     );
   }
 
   // OTHER PAGES
 
-  Widget buildSimplePage(String title) {
+  Widget simplePage(String title) {
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            setState(() => selectedTab = 0);
-          },
+          onPressed: () => setState(() => page = 0),
         ),
       ),
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.directions_car,
-              color: emerald,
-              size: 65,
-            ),
-            const SizedBox(height: 15),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Fitur akan tersedia pada pengembangan berikutnya.',
-              textAlign: TextAlign.center,
-            ),
-          ],
+        child: Text(
+          '$title VAYRO',
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
   }
 }
-
