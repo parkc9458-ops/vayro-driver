@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -25,22 +25,26 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Create Flutter project
-        run: flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
+        run: |
+          flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
 
-      - name: Install packages
+      - name: Install dependencies
         run: |
           flutter pub add flutter_map
           flutter pub add latlong2
           flutter pub add geolocator
 
-      - name: Configure Android GPS
+      - name: Configure GPS permissions
         run: |
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
 
-      - name: Build APK
+      - name: Build release APK
         run: |
+          flutter clean
           flutter pub get
           flutter build apk --release
 
@@ -49,4 +53,5 @@ jobs:
         with:
           name: vayro-driver-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           
