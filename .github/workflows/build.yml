@@ -10,6 +10,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,6 +29,16 @@ jobs:
       - name: Create Flutter project
         run: flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
 
+      - name: Install packages
+        run: |
+          flutter pub add flutter_map
+          flutter pub add latlong2
+          flutter pub add geolocator
+
+      - name: Configure Android GPS
+        run: |
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+
       - name: Build APK
         run: |
           flutter pub get
@@ -38,3 +49,4 @@ jobs:
         with:
           name: vayro-driver-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          
