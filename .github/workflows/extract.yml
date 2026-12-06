@@ -16,69 +16,91 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Find ZIP file
+      - name: Find and Extract VAYRO ZIP
         shell: bash
         run: |
+          set -euo pipefail
+
           echo "Mencari file ZIP..."
 
-          ZIP_FILE=$(find . -type f -iname "*.zip" \
-            -not -path "./.git/*" | head -n 1)
+          mapfile -t ZIP_FILES < <(
+            find "$GITHUB_WORKSPACE" \
+              -type f \
+              -iname "*.zip" \
+              -not -path "*/.git/*" | sort
+          )
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Tidak ada file ZIP di repository."
-            find . -maxdepth 4 -type f
+          if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
+            echo "ERROR: File ZIP tidak ditemukan."
+            echo "Daftar file repository:"
+            find "$GITHUB_WORKSPACE" -maxdepth 4 -type f
             exit 1
           fi
 
+          ZIP_FILE=""
+
+          for FILE in "${ZIP_FILES[@]}"; do
+            if [ "$(basename "$FILE")" = "vayro_driver_full_code.zip" ]; then
+              ZIP_FILE="$FILE"
+              break
+            fi
+          done
+
+          if [ -z "$ZIP_FILE" ]; then
+            ZIP_FILE="${ZIP_FILES[0]}"
+          fi
+
           echo "ZIP ditemukan: $ZIP_FILE"
-          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
 
-      - name: Extract ZIP
-        shell: bash
-        run: |
-          mkdir -p /tmp/vayro
+          mkdir -p /tmp/vayro_extract
 
-          unzip -o "$ZIP_FILE" -d /tmp/vayro
+          unzip -o "$ZIP_FILE" -d /tmp/vayro_extract
 
-          echo "Isi ZIP berhasil dibaca:"
-          find /tmp/vayro -maxdepth 5 -type f
+          echo "Mencari proyek Flutter..."
 
-      - name: Find Flutter project
-        shell: bash
-        run: |
-          PUBSPEC=$(find /tmp/vayro -type f \
-            -name "pubspec.yaml" | head -n 1)
+          PUBSPEC=$(find /tmp/vayro_extract \
+            -type f -name "pubspec.yaml" -print -quit)
 
           if [ -z "$PUBSPEC" ]; then
-            echo "ERROR: pubspec.yaml tidak ditemukan."
-            echo "Periksa isi ZIP."
+            echo "ERROR: pubspec.yaml tidak ditemukan dalam ZIP."
+            find /tmp/vayro_extract -maxdepth 5 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PUBSPEC")
 
-          echo "Folder proyek: $PROJECT_DIR"
+          echo "Folder proyek ditemukan: $PROJECT_DIR"
 
-          cp -a "$PROJECT_DIR"/. .
+          if [ ! -f "$PROJECT_DIR/lib/main.dart" ]; then
+            echo "ERROR: lib/main.dart tidak ditemukan."
+            exit 1
+          fi
 
-      - name: Verify project
+          cp -a "$PROJECT_DIR/." "$GITHUB_WORKSPACE/"
+
+          mkdir -p "$GITHUB_WORKSPACE/assets/images"
+
+          rm -f "$ZIP_FILE"
+
+          echo "Ekstraksi VAYRO berhasil!"
+
+      - name: Verify Flutter Project
         shell: bash
         run: |
-          test -f pubspec.yaml || {
-            echo "ERROR: pubspec.yaml tidak ditemukan"
-            exit 1
-          }
+          set -e
 
-          test -f lib/main.dart || {
-            echo "ERROR: lib/main.dart tidak ditemukan"
-            exit 1
-          }
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          test -f .github/workflows/build.yml
 
-          echo "VAYRO Driver berhasil diekstrak."
+          echo "Semua file utama VAYRO ditemukan."
+          echo "Proyek siap untuk proses build."
 
-      - name: Commit extracted files
+      - name: Commit Extracted Files
         shell: bash
         run: |
+          set -e
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
