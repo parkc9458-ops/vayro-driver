@@ -1,55 +1,69 @@
-name: Build VAYRO Driver APK
+name: Build VAYRO Driver
+
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build Android Release APK
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - name: Create Android project if missing
+
+      - name: Check Flutter Installation
+        run: flutter doctor -v
+
+      - name: Check Project Files
         run: |
-          if [ ! -d android ]; then
-            flutter create --project-name vayro_driver --platforms=android --org com.vayro.driver .
-          fi
-      - name: Configure manifest
-        run: cp android_AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-      - name: Configure Maps key placeholder
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/build.gradle")
-          if p.exists():
-              s = p.read_text()
-              s = s.replace("defaultConfig {", 'defaultConfig {\n        manifestPlaceholders = [MAPS_API_KEY: System.getenv("MAPS_API_KEY") ?: ""]', 1)
-              p.write_text(s)
-          else:
-              p = Path("android/app/build.gradle.kts")
-              s = p.read_text()
-              s = s.replace("defaultConfig {", 'defaultConfig {\n        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_API_KEY") ?: ""', 1)
-              p.write_text(s)
-          PY
-      - name: Install dependencies
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          test -f android/app/build.gradle || test -f android/app/build.gradle.kts
+
+      - name: Get Flutter Dependencies
         run: flutter pub get
-      - name: Build release APK
-        env:
-          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+
+      - name: Clean Previous Build
+        run: flutter clean
+
+      - name: Get Dependencies Again
+        run: flutter pub get
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Check APK
         run: |
-          test -n "$MAPS_API_KEY" || (echo "Set GOOGLE_MAPS_API_KEY in GitHub Secrets" && exit 1)
-          flutter clean
-          flutter pub get
-          flutter build apk --release
-      - uses: actions/upload-artifact@v4
+          if [ ! -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            echo "APK tidak ditemukan!"
+            exit 1
+          fi
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload VAYRO APK
+        uses: actions/upload-artifact@v4
         with:
-          name: vayro-driver-apk
+          name: VAYRO-Driver-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          retention-days: 14
+          
