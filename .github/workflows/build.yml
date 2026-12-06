@@ -1,4 +1,3 @@
-
 name: Build VAYRO Driver APK
 
 on:
@@ -20,6 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -27,34 +27,45 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create Android project
+      - name: Create Android project if missing
         run: |
-          flutter create \
-            --project-name vayro_driver \
-            --platforms=android \
-            --org com.vayro.driver .
-
-      - name: Install dependencies
-        run: |
-          flutter pub add flutter_map
-          flutter pub add latlong2
-          flutter pub add geolocator
+          if [ ! -d android ]; then
+            flutter create \
+              --project-name vayro_driver \
+              --platforms=android \
+              --org com.vayro.driver .
+          fi
 
       - name: Configure Android permissions
         run: |
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+          FILE=android/app/src/main/AndroidManifest.xml
 
-      - name: Check Android Manifest
+          grep -q 'android.permission.INTERNET' "$FILE" || \
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$FILE"
+
+          grep -q 'android.permission.ACCESS_FINE_LOCATION' "$FILE" || \
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' "$FILE"
+
+          grep -q 'android.permission.ACCESS_COARSE_LOCATION' "$FILE" || \
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' "$FILE"
+
+      - name: Install dependencies
         run: |
-          cat android/app/src/main/AndroidManifest.xml
+          for i in 1 2 3; do
+            flutter pub get && break
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            sleep 15
+          done
 
       - name: Build release APK
         run: |
           flutter clean
-          flutter pub get
-          flutter build apk --release
+
+          for i in 1 2 3; do
+            flutter build apk --release && exit 0
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            sleep 20
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -62,3 +73,4 @@ jobs:
           name: vayro-driver-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          
