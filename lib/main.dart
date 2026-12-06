@@ -1,20 +1,17 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 
+const Color vayroGreen = Color(0xFF00A86B);
+const Color vayroDark = Color(0xFF052B21);
+const Color vayroGlow = Color(0xFF00D69A);
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const VayroDriverApp());
 }
-
-// ======================================================
-// COLORS
-// ======================================================
-
-const Color vayroGreen = Color(0xFF00A86B);
-const Color vayroDark = Color(0xFF052B21);
-const Color vayroGlow = Color(0xFF00D69A);
 
 // ======================================================
 // APP
@@ -31,9 +28,7 @@ class VayroDriverApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: vayroGreen,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: vayroGreen),
       ),
       home: const VayroSplashScreen(),
     );
@@ -48,8 +43,7 @@ class VayroSplashScreen extends StatefulWidget {
   const VayroSplashScreen({super.key});
 
   @override
-  State<VayroSplashScreen> createState() =>
-      _VayroSplashScreenState();
+  State<VayroSplashScreen> createState() => _VayroSplashScreenState();
 }
 
 class _VayroSplashScreenState extends State<VayroSplashScreen>
@@ -162,15 +156,14 @@ class _VayroSplashScreenState extends State<VayroSplashScreen>
                       animation: _pulseController,
                       builder: (context, child) {
                         final glow =
-                            12 + (_pulseController.value * 25);
+                            12.0 + (_pulseController.value * 25.0);
 
                         return Container(
                           decoration: BoxDecoration(
                             boxShadow: [
                               BoxShadow(
                                 color: vayroGlow.withOpacity(
-                                  0.12 +
-                                      (_pulseController.value * 0.20),
+                                  0.12 + (_pulseController.value * 0.20),
                                 ),
                                 blurRadius: glow,
                                 spreadRadius: 2,
@@ -261,7 +254,8 @@ class _DriverHomePageState extends State<DriverHomePage> {
         return;
       }
 
-      var permission = await Geolocator.checkPermission();
+      LocationPermission permission =
+          await Geolocator.checkPermission();
 
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -319,8 +313,24 @@ class _DriverHomePageState extends State<DriverHomePage> {
   }
 
   // ====================================================
-  // MAP BUTTON
+  // MAP CONTROLS
   // ====================================================
+
+  void _zoomIn() {
+    final camera = _mapController.camera;
+    final double newZoom =
+        (camera.zoom + 1).clamp(3.0, 19.0).toDouble();
+
+    _mapController.move(camera.center, newZoom);
+  }
+
+  void _zoomOut() {
+    final camera = _mapController.camera;
+    final double newZoom =
+        (camera.zoom - 1).clamp(3.0, 19.0).toDouble();
+
+    _mapController.move(camera.center, newZoom);
+  }
 
   Widget _mapButton({
     required IconData icon,
@@ -356,22 +366,6 @@ class _DriverHomePageState extends State<DriverHomePage> {
         ),
       ),
     );
-  }
-
-  // ====================================================
-  // ZOOM
-  // ====================================================
-
-  void _zoomIn() {
-    final camera = _mapController.camera;
-    final newZoom = (camera.zoom + 1).clamp(3.0, 19.0);
-    _mapController.move(camera.center, newZoom);
-  }
-
-  void _zoomOut() {
-    final camera = _mapController.camera;
-    final newZoom = (camera.zoom - 1).clamp(3.0, 19.0);
-    _mapController.move(camera.center, newZoom);
   }
 
   // ====================================================
@@ -712,4 +706,16 @@ class _DriverHomePageState extends State<DriverHomePage> {
                         ),
                       ],
                     ),
-                  )
+                  ),
+                  const SizedBox(height: 16),
+                  _buildWelcomeCard(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNavigation(),
+    );
+  }
+}
