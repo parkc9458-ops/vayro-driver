@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 
 void main() {
-  runApp(const VayroDriverApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const VayroApp());
 }
 
-class VayroDriverApp extends StatelessWidget {
-  const VayroDriverApp({super.key});
+const Color vayroGreen = Color(0xFF16A36A);
+
+class VayroApp extends StatelessWidget {
+  const VayroApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -17,15 +19,138 @@ class VayroDriverApp extends StatelessWidget {
       title: 'VAYRO Driver',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF16A36A),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: vayroGreen),
         scaffoldBackgroundColor: const Color(0xFFF5F7F8),
       ),
-      home: const DriverHomePage(),
+      home: const VayroSplashScreen(),
     );
   }
 }
+
+// LOADING SCREEN
+
+class VayroSplashScreen extends StatefulWidget {
+  const VayroSplashScreen({super.key});
+
+  @override
+  State<VayroSplashScreen> createState() =>
+      _VayroSplashScreenState();
+}
+
+class _VayroSplashScreenState extends State<VayroSplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeIn,
+    );
+
+    _scaleAnimation = Tween<double>(
+      begin: 0.75,
+      end: 1,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutBack,
+      ),
+    );
+
+    _controller.forward();
+
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const DriverHomePage(),
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: ScaleTransition(
+            scale: _scaleAnimation,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  'assets/images/vayro_logo.png',
+                  width: 150,
+                  height: 150,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'VAYRO',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 5,
+                    color: vayroGreen,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'DRIVER PARTNER',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 3,
+                    color: Colors.grey,
+                  ),
+                ),
+                const SizedBox(height: 45),
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: vayroGreen,
+                  ),
+                ),
+                const SizedBox(height: 15),
+                const Text(
+                  'Menyiapkan aplikasi...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// DRIVER HOME
 
 class DriverHomePage extends StatefulWidget {
   const DriverHomePage({super.key});
@@ -35,29 +160,47 @@ class DriverHomePage extends StatefulWidget {
 }
 
 class _DriverHomePageState extends State<DriverHomePage> {
-  final MapController _mapController = MapController();
+  GoogleMapController? _mapController;
 
-  LatLng _currentLocation = const LatLng(-6.200000, 106.816666);
+  LatLng _driverLocation = const LatLng(-6.200000, 106.816666);
 
   bool _isOnline = false;
+  bool _hasLocationPermission = false;
   bool _isLoadingLocation = false;
+
   int _selectedIndex = 0;
 
-  String _locationStatus = 'Lokasi awal Jakarta';
+  String _locationText = 'Jakarta, Indonesia';
 
-  Future<void> _getLocation() async {
+  @override
+  void initState() {
+    super.initState();
+    _checkLocationPermission();
+  }
+
+  Future<void> _checkLocationPermission() async {
+    final permission = await Geolocator.checkPermission();
+
+    if (!mounted) return;
+
+    setState(() {
+      _hasLocationPermission =
+          permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always;
+    });
+  }
+
+  Future<void> _getDriverLocation() async {
     setState(() {
       _isLoadingLocation = true;
     });
 
     try {
-      bool serviceEnabled =
+      final serviceEnabled =
           await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
-        setState(() {
-          _locationStatus = 'Aktifkan GPS terlebih dahulu';
-        });
+        _showMessage('Silakan aktifkan GPS terlebih dahulu');
         return;
       }
 
@@ -68,42 +211,36 @@ class _DriverHomePageState extends State<DriverHomePage> {
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.denied) {
-        setState(() {
-          _locationStatus = 'Izin lokasi ditolak';
-        });
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showMessage('Izin lokasi belum diberikan');
         return;
       }
 
-      if (permission == LocationPermission.deniedForever) {
-        setState(() {
-          _locationStatus = 'Izin lokasi ditolak permanen';
-        });
-        return;
-      }
-
-      Position position =
-          await Geolocator.getCurrentPosition(
+      final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
         ),
       );
 
-      final newLocation = LatLng(
+      final location = LatLng(
         position.latitude,
         position.longitude,
       );
 
+      if (!mounted) return;
+
       setState(() {
-        _currentLocation = newLocation;
-        _locationStatus = 'Lokasi berhasil ditemukan';
+        _driverLocation = location;
+        _hasLocationPermission = true;
+        _locationText = 'Lokasi GPS berhasil ditemukan';
       });
 
-      _mapController.move(newLocation, 16);
+      _mapController?.animateCamera(
+        CameraUpdate.newLatLngZoom(location, 16),
+      );
     } catch (e) {
-      setState(() {
-        _locationStatus = 'Gagal mendapatkan lokasi';
-      });
+      _showMessage('Tidak dapat mengambil lokasi GPS');
     } finally {
       if (mounted) {
         setState(() {
@@ -113,20 +250,10 @@ class _DriverHomePageState extends State<DriverHomePage> {
     }
   }
 
-  void _zoomIn() {
-    final camera = _mapController.camera;
-    final newZoom =
-        (camera.zoom + 1).clamp(3.0, 19.0).toDouble();
-
-    _mapController.move(camera.center, newZoom);
-  }
-
-  void _zoomOut() {
-    final camera = _mapController.camera;
-    final newZoom =
-        (camera.zoom - 1).clamp(3.0, 19.0).toDouble();
-
-    _mapController.move(camera.center, newZoom);
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   void _toggleOnline() {
@@ -134,15 +261,10 @@ class _DriverHomePageState extends State<DriverHomePage> {
       _isOnline = !_isOnline;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isOnline
-              ? 'Status demo: Driver Online'
-              : 'Status demo: Driver Offline',
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    _showMessage(
+      _isOnline
+          ? 'Status demo: Driver Online'
+          : 'Status demo: Driver Offline',
     );
   }
 
@@ -156,9 +278,9 @@ class _DriverHomePageState extends State<DriverHomePage> {
             Expanded(
               child: Stack(
                 children: [
-                  _buildMap(),
+                  _buildGoogleMap(),
                   _buildLocationCard(),
-                  _buildMapControls(),
+                  _buildMapButtons(),
                 ],
               ),
             ),
@@ -166,34 +288,26 @@ class _DriverHomePageState extends State<DriverHomePage> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: _buildNavigation(),
     );
   }
 
   Widget _buildHeader() {
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 15,
+        horizontal: 18,
+        vertical: 13,
       ),
       color: Colors.white,
       child: Row(
         children: [
-          Container(
-            width: 45,
-            height: 45,
-            decoration: BoxDecoration(
-              color: const Color(0xFF16A36A),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.directions_car,
-              color: Colors.white,
-              size: 27,
-            ),
+          Image.asset(
+            'assets/images/vayro_logo.png',
+            width: 43,
+            height: 43,
+            fit: BoxFit.contain,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,14 +316,14 @@ class _DriverHomePageState extends State<DriverHomePage> {
                   'VAYRO',
                   style: TextStyle(
                     fontSize: 21,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: 2,
                   ),
                 ),
                 Text(
                   'DRIVER PARTNER',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9,
                     color: Colors.grey,
                     letterSpacing: 1.5,
                   ),
@@ -239,8 +353,8 @@ class _DriverHomePageState extends State<DriverHomePage> {
                 Text(
                   _isOnline ? 'ONLINE' : 'OFFLINE',
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
                     fontSize: 11,
+                    fontWeight: FontWeight.bold,
                     color: _isOnline ? Colors.green : Colors.grey,
                   ),
                 ),
@@ -252,75 +366,39 @@ class _DriverHomePageState extends State<DriverHomePage> {
     );
   }
 
-  Widget _buildMap() {
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: _currentLocation,
-        initialZoom: 13,
-        minZoom: 3,
-        maxZoom: 19,
+  Widget _buildGoogleMap() {
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(
+        target: _driverLocation,
+        zoom: 13,
       ),
-      children: [
-        TileLayer(
-          urlTemplate:
-              'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.vayro.driver',
-          maxZoom: 19,
+      onMapCreated: (controller) {
+        _mapController = controller;
+      },
+      myLocationEnabled: _hasLocationPermission,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      compassEnabled: true,
+      mapToolbarEnabled: false,
+      markers: {
+        Marker(
+          markerId: const MarkerId('driver'),
+          position: _driverLocation,
+          infoWindow: const InfoWindow(
+            title: 'Lokasi Driver VAYRO',
+          ),
         ),
-        MarkerLayer(
-          markers: [
-            Marker(
-              point: _currentLocation,
-              width: 65,
-              height: 65,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Container(
-                    width: 23,
-                    height: 23,
-                    decoration: BoxDecoration(
-                      color: Colors.blue,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 4,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        RichAttributionWidget(
-          attributions: [
-            TextSourceAttribution(
-              '© OpenStreetMap contributors © CARTO',
-            ),
-          ],
-        ),
-      ],
+      },
     );
   }
 
   Widget _buildLocationCard() {
     return Positioned(
-      top: 15,
-      left: 15,
-      right: 15,
+      top: 14,
+      left: 14,
+      right: 14,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
@@ -328,7 +406,6 @@ class _DriverHomePageState extends State<DriverHomePage> {
             BoxShadow(
               color: Colors.black12,
               blurRadius: 10,
-              offset: Offset(0, 3),
             ),
           ],
         ),
@@ -336,8 +413,8 @@ class _DriverHomePageState extends State<DriverHomePage> {
           children: [
             const Icon(
               Icons.location_on,
-              color: Color(0xFF16A36A),
-              size: 26,
+              color: vayroGreen,
+              size: 27,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -352,9 +429,9 @@ class _DriverHomePageState extends State<DriverHomePage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
-                    _locationStatus,
+                    _locationText,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
@@ -369,52 +446,65 @@ class _DriverHomePageState extends State<DriverHomePage> {
     );
   }
 
-  Widget _buildMapControls() {
+  Widget _buildMapButtons() {
     return Positioned(
       right: 15,
       bottom: 20,
       child: Column(
         children: [
-          _mapButton(
-            icon: Icons.add,
-            onTap: _zoomIn,
-          ),
+          _mapButton(Icons.add, () {
+            _mapController?.animateCamera(
+              CameraUpdate.zoomIn(),
+            );
+          }),
           const SizedBox(height: 8),
+          _mapButton(Icons.remove, () {
+            _mapController?.animateCamera(
+              CameraUpdate.zoomOut(),
+            );
+          }),
+          const SizedBox(height: 12),
           _mapButton(
-            icon: Icons.remove,
-            onTap: _zoomOut,
-          ),
-          const SizedBox(height: 15),
-          _mapButton(
-            icon: Icons.my_location,
-            onTap: _getLocation,
-            color: const Color(0xFF16A36A),
+            Icons.my_location,
+            _getDriverLocation,
+            green: true,
+            loading: _isLoadingLocation,
           ),
         ],
       ),
     );
   }
 
-  Widget _mapButton({
-    required IconData icon,
-    required VoidCallback onTap,
-    Color color = Colors.white,
+  Widget _mapButton(
+    IconData icon,
+    VoidCallback onTap, {
+    bool green = false,
+    bool loading = false,
   }) {
     return Material(
-      color: color,
+      color: green ? vayroGreen : Colors.white,
       elevation: 4,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
+        onTap: loading ? null : onTap,
         child: SizedBox(
           width: 46,
           height: 46,
-          child: Icon(
-            icon,
-            color: color == Colors.white
-                ? Colors.black87
-                : Colors.white,
+          child: Center(
+            child: loading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    icon,
+                    color: green ? Colors.white : Colors.black87,
+                  ),
           ),
         ),
       ),
@@ -423,21 +513,9 @@ class _DriverHomePageState extends State<DriverHomePage> {
 
   Widget _buildBottomPanel() {
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(22),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 12,
-            offset: Offset(0, -3),
-          ),
-        ],
-      ),
+      width: double.infinity,
+      color: Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -452,20 +530,19 @@ class _DriverHomePageState extends State<DriverHomePage> {
           const Text(
             'Siap menerima perjalanan hari ini?',
             style: TextStyle(
-              color: Colors.grey,
               fontSize: 13,
+              color: Colors.grey,
             ),
           ),
-          const SizedBox(height: 17),
+          const SizedBox(height: 16),
           SizedBox(
-            width: double.infinity,
             height: 52,
+            width: double.infinity,
             child: ElevatedButton(
               onPressed: _toggleOnline,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _isOnline
-                    ? Colors.redAccent
-                    : const Color(0xFF16A36A),
+                backgroundColor:
+                    _isOnline ? Colors.redAccent : vayroGreen,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -488,8 +565,8 @@ class _DriverHomePageState extends State<DriverHomePage> {
     );
   }
 
-  Widget _buildBottomNavigation() {
-    final items = [
+  Widget _buildNavigation() {
+    final icons = [
       Icons.home_rounded,
       Icons.receipt_long_rounded,
       Icons.account_balance_wallet_rounded,
@@ -512,17 +589,23 @@ class _DriverHomePageState extends State<DriverHomePage> {
       },
       type: BottomNavigationBarType.fixed,
       backgroundColor: Colors.white,
-      selectedItemColor: const Color(0xFF16A36A),
+      selectedItemColor: vayroGreen,
       unselectedItemColor: Colors.grey,
       selectedFontSize: 11,
       unselectedFontSize: 10,
       items: List.generate(
-        items.length,
+        icons.length,
         (index) => BottomNavigationBarItem(
-          icon: Icon(items[index]),
+          icon: Icon(icons[index]),
           label: labels[index],
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _mapController?.dispose();
+    super.dispose();
   }
 }
