@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # VAYRO Driver
 
 ## File utama
@@ -19,3 +20,6 @@
 Batasi API key di Google Cloud ke Android app package `com.vayro.driver` dan SHA-1 sertifikat yang sesuai. Jangan letakkan key di source code.
 
 Penting: Google Maps dan pembacaan GPS diimplementasikan. Tombol online/offline, pesanan, pendapatan, riwayat dan profil masih demo UI, belum terhubung ke backend/API server.
+=======
+# vayro-driver
+>>>>>>> 86ee90c20a24df7ec13190d0d31df23d9036a16c

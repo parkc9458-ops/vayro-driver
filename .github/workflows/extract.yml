@@ -1,0 +1,88 @@
+name: Extract VAYRO Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find ZIP
+        shell: bash
+        run: |
+          ZIP_FILE=$(find . -type f -iname "*.zip" \
+            -not -path "./.git/*" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: File ZIP tidak ditemukan!"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "ZIP ditemukan: $ZIP_FILE"
+          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
+
+      - name: Extract ZIP
+        shell: bash
+        run: |
+          mkdir -p /tmp/vayro_extract
+
+          unzip -o "$ZIP_FILE" -d /tmp/vayro_extract
+
+          echo "Isi ZIP:"
+          find /tmp/vayro_extract -maxdepth 5 -type f
+
+      - name: Copy Flutter Project
+        shell: bash
+        run: |
+          PUBSPEC=$(find /tmp/vayro_extract \
+            -type f -name "pubspec.yaml" -print -quit)
+
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml tidak ditemukan!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PUBSPEC")
+
+          if [ ! -f "$PROJECT_DIR/lib/main.dart" ]; then
+            echo "ERROR: lib/main.dart tidak ditemukan!"
+            exit 1
+          fi
+
+          cp -a "$PROJECT_DIR/." "$GITHUB_WORKSPACE/"
+
+          echo "Proyek VAYRO berhasil disalin."
+
+      - name: Verify Flutter Project
+        shell: bash
+        run: |
+          test -f pubspec.yaml
+          test -f lib/main.dart
+
+          echo "pubspec.yaml ditemukan."
+          echo "lib/main.dart ditemukan."
+          echo "Pemeriksaan berhasil."
+
+      - name: Commit Files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan untuk disimpan."
+          else
+            git commit -m "Extract VAYRO Driver source"
+            git push
+          fi
+          
