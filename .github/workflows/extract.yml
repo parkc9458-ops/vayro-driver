@@ -16,38 +16,52 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check ZIP file
+        run: |
+          if [ ! -f "vayro_driver_full_code.zip" ]; then
+            echo "ERROR: ZIP tidak ditemukan!"
+            echo "Daftar file repository:"
+            ls -la
+            exit 1
+          fi
+
       - name: Extract ZIP
         run: |
           mkdir -p /tmp/vayro
           unzip -o vayro_driver_full_code.zip -d /tmp/vayro
 
-          SOURCE=$(find /tmp/vayro -type f -name "main.dart" | head -n 1)
+          echo "Isi ZIP:"
+          find /tmp/vayro -maxdepth 5 -type f
 
-          if [ -z "$SOURCE" ]; then
-            echo "ERROR: main.dart tidak ditemukan dalam ZIP"
-            find /tmp/vayro -maxdepth 4 -type f
-            exit 1
-          fi
-
-          ROOT=$(dirname "$(dirname "$SOURCE")")
-
-          cp -a "$ROOT"/. .
-
-          rm -f vayro_driver_full_code.zip
-
-      - name: Check Flutter files
+      - name: Find Flutter project
         run: |
-          if [ ! -f pubspec.yaml ]; then
-            echo "ERROR: pubspec.yaml tidak ditemukan"
+          PUBSPEC=$(find /tmp/vayro -type f -name "pubspec.yaml" | head -n 1)
+
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml tidak ditemukan dalam ZIP"
             exit 1
           fi
 
-          if [ ! -f lib/main.dart ]; then
-            echo "ERROR: lib/main.dart tidak ditemukan"
+          PROJECT_DIR=$(dirname "$PUBSPEC")
+
+          echo "Project ditemukan: $PROJECT_DIR"
+
+          mkdir -p lib
+          cp -a "$PROJECT_DIR"/. .
+
+      - name: Verify Flutter files
+        run: |
+          if [ ! -f "pubspec.yaml" ]; then
+            echo "ERROR: pubspec.yaml tidak ada"
             exit 1
           fi
 
-          echo "File Flutter berhasil diekstrak"
+          if [ ! -f "lib/main.dart" ]; then
+            echo "ERROR: lib/main.dart tidak ada"
+            exit 1
+          fi
+
+          echo "VAYRO Driver berhasil diekstrak!"
 
       - name: Commit extracted files
         run: |
@@ -57,9 +71,9 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "Tidak ada perubahan untuk disimpan"
+            echo "Tidak ada perubahan baru."
           else
-            git commit -m "Extract VAYRO Driver source"
+            git commit -m "Extract VAYRO Driver project"
             git push
           fi
           
