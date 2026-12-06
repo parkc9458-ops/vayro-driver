@@ -1,4 +1,3 @@
-
 name: Extract VAYRO Source
 
 on:
@@ -17,30 +16,50 @@ jobs:
         with:
           fetch-depth: 0
 
-      
       - name: Extract ZIP
         run: |
           mkdir -p /tmp/vayro
           unzip -o vayro_driver_full_code.zip -d /tmp/vayro
+
           SOURCE=$(find /tmp/vayro -type f -name "main.dart" | head -n 1)
+
           if [ -z "$SOURCE" ]; then
-            echo "File main.dart tidak ditemukan dalam ZIP"
+            echo "ERROR: main.dart tidak ditemukan dalam ZIP"
+            find /tmp/vayro -maxdepth 4 -type f
             exit 1
           fi
+
           ROOT=$(dirname "$(dirname "$SOURCE")")
+
           cp -a "$ROOT"/. .
+
           rm -f vayro_driver_full_code.zip
 
+      - name: Check Flutter files
+        run: |
+          if [ ! -f pubspec.yaml ]; then
+            echo "ERROR: pubspec.yaml tidak ditemukan"
+            exit 1
+          fi
+
+          if [ ! -f lib/main.dart ]; then
+            echo "ERROR: lib/main.dart tidak ditemukan"
+            exit 1
+          fi
+
+          echo "File Flutter berhasil diekstrak"
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
+
           if git diff --cached --quiet; then
-            echo "Tidak ada perubahan untuk di-commit."
+            echo "Tidak ada perubahan untuk disimpan"
           else
-            git commit -m "Install VAYRO Driver source"
+            git commit -m "Extract VAYRO Driver source"
             git push
           fi
           
