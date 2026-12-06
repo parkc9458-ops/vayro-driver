@@ -17,12 +17,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      
       - name: Extract ZIP
         run: |
           mkdir -p /tmp/vayro
           unzip -o vayro_driver_full_code.zip -d /tmp/vayro
-          cp -a /tmp/vayro/vayro_driver_full_code/. .
+          SOURCE=$(find /tmp/vayro -type f -name "main.dart" | head -n 1)
+          if [ -z "$SOURCE" ]; then
+            echo "File main.dart tidak ditemukan dalam ZIP"
+            exit 1
+          fi
+          ROOT=$(dirname "$(dirname "$SOURCE")")
+          cp -a "$ROOT"/. .
           rm -f vayro_driver_full_code.zip
+
 
       - name: Commit extracted files
         run: |
