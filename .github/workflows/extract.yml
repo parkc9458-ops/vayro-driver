@@ -10,20 +10,29 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Extract ZIP
         run: |
+          mkdir -p /tmp/vayro
           unzip -o vayro_driver_full_code.zip -d /tmp/vayro
           cp -a /tmp/vayro/vayro_driver_full_code/. .
-          rm vayro_driver_full_code.zip
+          rm -f vayro_driver_full_code.zip
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Install VAYRO Driver source"
-          git push
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan untuk di-commit."
+          else
+            git commit -m "Install VAYRO Driver source"
+            git push
+          fi
           
