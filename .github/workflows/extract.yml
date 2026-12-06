@@ -16,54 +16,68 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check ZIP file
+      - name: Find ZIP file
+        shell: bash
         run: |
-          if [ ! -f "vayro_driver_full_code.zip" ]; then
-            echo "ERROR: ZIP tidak ditemukan!"
-            echo "Daftar file repository:"
-            ls -la
+          echo "Mencari file ZIP..."
+
+          ZIP_FILE=$(find . -type f -iname "*.zip" \
+            -not -path "./.git/*" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Tidak ada file ZIP di repository."
+            find . -maxdepth 4 -type f
             exit 1
           fi
 
+          echo "ZIP ditemukan: $ZIP_FILE"
+          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
+
       - name: Extract ZIP
+        shell: bash
         run: |
           mkdir -p /tmp/vayro
-          unzip -o vayro_driver_full_code.zip -d /tmp/vayro
 
-          echo "Isi ZIP:"
+          unzip -o "$ZIP_FILE" -d /tmp/vayro
+
+          echo "Isi ZIP berhasil dibaca:"
           find /tmp/vayro -maxdepth 5 -type f
 
       - name: Find Flutter project
+        shell: bash
         run: |
-          PUBSPEC=$(find /tmp/vayro -type f -name "pubspec.yaml" | head -n 1)
+          PUBSPEC=$(find /tmp/vayro -type f \
+            -name "pubspec.yaml" | head -n 1)
 
           if [ -z "$PUBSPEC" ]; then
-            echo "ERROR: pubspec.yaml tidak ditemukan dalam ZIP"
+            echo "ERROR: pubspec.yaml tidak ditemukan."
+            echo "Periksa isi ZIP."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PUBSPEC")
 
-          echo "Project ditemukan: $PROJECT_DIR"
+          echo "Folder proyek: $PROJECT_DIR"
 
-          mkdir -p lib
           cp -a "$PROJECT_DIR"/. .
 
-      - name: Verify Flutter files
+      - name: Verify project
+        shell: bash
         run: |
-          if [ ! -f "pubspec.yaml" ]; then
-            echo "ERROR: pubspec.yaml tidak ada"
+          test -f pubspec.yaml || {
+            echo "ERROR: pubspec.yaml tidak ditemukan"
             exit 1
-          fi
+          }
 
-          if [ ! -f "lib/main.dart" ]; then
-            echo "ERROR: lib/main.dart tidak ada"
+          test -f lib/main.dart || {
+            echo "ERROR: lib/main.dart tidak ditemukan"
             exit 1
-          fi
+          }
 
-          echo "VAYRO Driver berhasil diekstrak!"
+          echo "VAYRO Driver berhasil diekstrak."
 
       - name: Commit extracted files
+        shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -73,7 +87,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Tidak ada perubahan baru."
           else
-            git commit -m "Extract VAYRO Driver project"
+            git commit -m "Extract VAYRO Driver source"
             git push
           fi
           
